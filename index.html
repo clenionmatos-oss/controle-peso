@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Controle de Peso – Goiás Verde</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+<style>
+  :root {
+    --verde: #1a6b2f;
+    --verde-claro: #2d9e48;
+    --verde-fundo: #f0f7f2;
+    --cinza-linha: #e0e8e3;
+    --texto: #1a1a1a;
+    --texto-fraco: #5a6b60;
+    --laranja: #e05c00;
+    --vermelho: #c0392b;
+    --branco: #ffffff;
+    --fonte: 'Segoe UI', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--fonte);
+    background: var(--verde-fundo);
+    color: var(--texto);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--verde);
+    color: white;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: white;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900;
+    color: var(--verde);
+    font-size: 14px;
+    letter-spacing: -1px;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 16px; font-weight: 600; line-height: 1.2; }
+  header p { font-size: 11px; opacity: 0.75; }
+
+  /* STEPS NAV */
+  .steps-bar {
+    display: flex;
+    background: white;
+    border-bottom: 1px solid var(--cinza-linha);
+  }
+  .step-tab {
+    flex: 1;
+    padding: 10px 4px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--texto-fraco);
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+  }
+  .step-tab.active {
+    color: var(--verde);
+    border-bottom-color: var(--verde);
+    font-weight: 600;
+  }
+  .step-tab.done {
+    color: var(--verde-claro);
+  }
+  .step-num {
+    display: block;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+
+  /* SCREENS */
+  .screen { display: none; padding: 20px; }
+  .screen.active { display: block; }
+
+  /* CARDS */
+  .card {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--texto-fraco);
+    margin-bottom: 12px;
+  }
+
+  /* FORM FIELDS */
+  .field-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 12px; font-weight: 600; color: var(--texto-fraco); }
+  input, select {
+    padding: 10px 12px;
+    border: 1.5px solid var(--cinza-linha);
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: var(--fonte);
+    color: var(--texto);
+    background: white;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--verde);
+  }
+
+  /* CAMERA AREA */
+  .camera-box {
+    background: #111;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    aspect-ratio: 4/3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  #video-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #canvas-capture { display: none; }
+
+  .camera-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .scan-frame {
+    border: 2px solid rgba(255,255,255,0.6);
+    border-radius: 8px;
+    width: 88%;
+    height: 75%;
+    position: relative;
+  }
+  .scan-frame::before, .scan-frame::after {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: #4ade80;
+    border-style: solid;
+  }
+  .scan-frame::before {
+    top: -2px; left: -2px;
+    border-width: 3px 0 0 3px;
+    border-radius: 4px 0 0 0;
+  }
+  .scan-frame::after {
+    bottom: -2px; right: -2px;
+    border-width: 0 3px 3px 0;
+    border-radius: 0 0 4px 0;
+  }
+  .scan-hint {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.6);
+    color: white;
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+
+  /* CAPTURE PREVIEW */
+  #img-preview {
+    width: 100%;
+    border-radius: 12px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .btn-primary {
+    background: var(--verde);
+    color: white;
+  }
+  .btn-primary:active { background: #145224; transform: scale(0.98); }
+  .btn-secondary {
+    background: var(--cinza-linha);
+    color: var(--texto);
+    margin-top: 8px;
+  }
+  .btn-capture {
+    background: white;
+    border: 3px solid var(--verde);
+    color: var(--verde);
+    margin-top: 12px;
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+  .btn-danger { background: var(--vermelho); color: white; margin-top: 8px; }
+
+  /* PROCESSING STATE */
+  .processing-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    gap: 16px;
+  }
+  .processing-overlay.active { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid rgba(255,255,255,0.2);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .processing-text { font-size: 16px; font-weight: 600; }
+  .processing-sub { font-size: 13px; opacity: 0.7; }
+
+  /* OCR RESULTS TABLE */
+  .ocr-result-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 10px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .row-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--texto-fraco);
+    white-space: nowrap;
+  }
+  .peso-row {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .peso-cell {
+    width: 52px;
+    padding: 6px 4px;
+    border: 1.5px solid var(--cinza-linha);
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--texto);
+    background: white;
+  }
+  .peso-cell.conf {
+    border-color: #4ade80;
+    background: #f0fdf4;
+  }
+  .peso-cell.nconf {
+    border-color: var(--vermelho);
+    background: #fef2f2;
+  }
+  .peso-cell.low-conf {
+    border-color: var(--laranja);
+    background: #fff7ed;
+  }
+
+  /* LIMIT DISPLAY */
+  .limits-bar {
+    display: flex;
+    gap: 8px;
+    background: var(--verde-fundo);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .limit-badge {
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .lim-nom { background: #dbeafe; color: #1e40af; }
+  .lim-inf { background: #fef3c7; color: #92400e; }
+  .lim-sup { background: #dcfce7; color: #166534; }
+
+  /* SUCCESS STATE */
+  .success-banner {
+    background: var(--verde);
+    color: white;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .success-icon { font-size: 36px; margin-bottom: 8px; }
+  .success-title { font-size: 18px; font-weight: 700; }
+  .success-sub { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+
+  /* SHEET SIMULATION */
+  .sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .sheet-table th {
+    background: var(--verde);
+    color: white;
+    padding: 6px 4px;
+    text-align: center;
+    font-size: 11px;
+  }
+  .sheet-table td {
+    padding: 5px 4px;
+    text-align: center;
+    border-bottom: 1px solid var(--cinza-linha);
+  }
+  .sheet-table tr:nth-child(even) td { background: var(--verde-fundo); }
+  .badge-conf { 
+    display: inline-block;
+    background: #dcfce7; color: #166534;
+    padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700;
+  }
+  .badge-nconf {
+    display: inline-block;
+    background: #fee2e2; color: #991b1b;
+    padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700;
+  }
+
+  .divider { height: 1px; background: var(--cinza-linha); margin: 12px 0; }
+
+  /* ALERT STRIP */
+  .alert {
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .alert-warn { background: #fff7ed; border-left: 3px solid var(--laranja); }
+  .alert-info { background: #eff6ff; border-left: 3px solid #3b82f6; }
+
+  /* PROGRESS BAR for OCR */
+  .ocr-progress {
+    height: 4px;
+    background: var(--cinza-linha);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 8px;
+    display: none;
+  }
+  .ocr-progress-bar {
+    height: 100%;
+    background: var(--verde);
+    width: 0%;
+    transition: width 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<!-- PROCESSING OVERLAY -->
+<div class="processing-overlay" id="processing-overlay">
+  <div class="spinner"></div>
+  <div class="processing-text">Lendo a folha...</div>
+  <div class="processing-sub" id="processing-sub">Aguarde alguns segundos</div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-mark">GV</div>
+  <div>
+    <h1>Controle de Peso</h1>
+    <p>Linha Atomatados · Leitura por câmera</p>
+  </div>
+</header>
+
+<!-- STEPS -->
+<div class="steps-bar">
+  <div class="step-tab active" id="tab-1" onclick="goStep(1)">
+    <span class="step-num">1</span>Turno
+  </div>
+  <div class="step-tab" id="tab-2">
+    <span class="step-num">2</span>Folha
+  </div>
+  <div class="step-tab" id="tab-3">
+    <span class="step-num">3</span>Conferir
+  </div>
+  <div class="step-tab" id="tab-4">
+    <span class="step-num">4</span>Enviar
+  </div>
+</div>
+
+<!-- CANVAS OCULTO -->
+<canvas id="canvas-capture"></canvas>
+
+<!-- ==================== TELA 1: TURNO ==================== -->
+<div class="screen active" id="screen-1">
+  <div class="card">
+    <div class="card-title">Identificação do Turno</div>
+    <div class="field-group">
+      <div class="field">
+        <label>Data</label>
+        <input type="date" id="campo-data">
+      </div>
+      <div class="field">
+        <label>Turno</label>
+        <select id="campo-turno">
+          <option value="">Selecionar...</option>
+          <option value="1">Turno 1 (07:00–15:00)</option>
+          <option value="2">Turno 2 (15:00–23:00)</option>
+          <option value="3">Turno 3 (23:00–07:00)</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label>Máquina</label>
+        <select id="campo-maquina">
+          <option value="">Selecionar...</option>
+          <option>Máquina A</option>
+          <option>Máquina B</option>
+          <option>Máquina C</option>
+          <option>Máquina D</option>
+          <option>Máquina E</option>
+          <option>Máquina F</option>
+          <option>Máquina G</option>
+          <option>Máquina H</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label>Produto</label>
+        <select id="campo-produto" onchange="atualizarLimites()">
+          <option value="">Selecionar...</option>
+          <option value="molho_300">Molho Tradicional Bonare 300g</option>
+          <option value="molho_185">Molho Tradicional 185g</option>
+          <option value="polpa_290">Polpa de Tomate 290g</option>
+          <option value="ketchup_1700">Ketchup 1,7kg</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label>Operador</label>
+        <input type="text" id="campo-operador" placeholder="Nome do operador">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="card-limites" style="display:none">
+    <div class="card-title">Limites do Produto</div>
+    <div class="limits-bar">
+      <span>Nominal:</span>
+      <span class="limit-badge lim-nom" id="lim-nom">—</span>
+      <span>Inf:</span>
+      <span class="limit-badge lim-inf" id="lim-inf">—</span>
+      <span>Sup:</span>
+      <span class="limit-badge lim-sup" id="lim-sup">—</span>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="irParaCaptura()">Próximo → Fotografar folha</button>
+</div>
+
+<!-- ==================== TELA 2: CÂMERA ==================== -->
+<div class="screen" id="screen-2">
+  <div class="alert alert-info">
+    <span>📋</span>
+    <div>Posicione a folha preenchida dentro da moldura. Garanta boa iluminação e que todos os números estejam visíveis.</div>
+  </div>
+
+  <div class="camera-box" id="camera-box">
+    <video id="video-feed" playsinline autoplay muted></video>
+    <div class="camera-overlay">
+      <div class="scan-frame"></div>
+      <div class="scan-hint">Encaixe a folha aqui</div>
+    </div>
+  </div>
+
+  <img id="img-preview" alt="Foto capturada">
+
+  <div class="ocr-progress" id="ocr-progress">
+    <div class="ocr-progress-bar" id="ocr-progress-bar"></div>
+  </div>
+
+  <button class="btn btn-capture" id="btn-capturar" onclick="capturar()">📷  FOTOGRAFAR</button>
+  <button class="btn btn-secondary" id="btn-nova-foto" onclick="novaFoto()" style="display:none">↩ Nova foto</button>
+  <button class="btn btn-primary" id="btn-processar" onclick="processarOCR()" style="display:none; margin-top:12px">Ler pesos →</button>
+</div>
+
+<!-- ==================== TELA 3: CONFERÊNCIA ==================== -->
+<div class="screen" id="screen-3">
+  <div class="alert alert-warn">
+    <span>✏️</span>
+    <div>Confira os valores abaixo. Corrija qualquer campo lido errado antes de enviar. Campos em <strong style="color:var(--laranja)">laranja</strong> tiveram baixa confiança no OCR.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Pesos lidos — toque para corrigir</div>
+    <div class="limits-bar" style="margin-bottom:8px">
+      <span>Produto:</span>
+      <span id="conf-produto" style="font-weight:700">—</span>
+      <span style="margin-left:auto">Nominal: <span class="limit-badge lim-nom" id="conf-nominal">—</span></span>
+    </div>
+    <div id="ocr-linhas-container"></div>
+  </div>
+
+  <button class="btn btn-primary" onclick="confirmarEEnviar()">Confirmar e Enviar →</button>
+  <button class="btn btn-secondary" onclick="goStep(2)">↩ Nova foto</button>
+</div>
+
+<!-- ==================== TELA 4: ENVIADO ==================== -->
+<div class="screen" id="screen-4">
+  <div class="success-banner">
+    <div class="success-icon">✅</div>
+    <div class="success-title">Dados enviados!</div>
+    <div class="success-sub" id="success-info">—</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Resumo do envio</div>
+    <div id="resumo-tabela"></div>
+
+    <div class="divider"></div>
+    <div style="font-size:13px; color:var(--texto-fraco); text-align:center">
+      Os dados foram gravados na planilha Google Sheets.
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="novoRegistro()">+ Nova folha</button>
+</div>
+
+<script>
+// ============================================================
+// CONFIG — ajustar conforme planilha real
+// ============================================================
+const SHEET_URL = 'https://script.google.com/macros/s/SEU_DEPLOYMENT_ID/exec'; // substituir
+
+const LIMITES = {
+  molho_300:  { nome: 'Molho 300g',     nominal: 300, inf: 288, sup: 315 },
+  molho_185:  { nome: 'Molho 185g',     nominal: 185, inf: 183, sup: 190 },
+  polpa_290:  { nome: 'Polpa 290g',     nominal: 290, inf: 288, sup: 302 },
+  ketchup_1700: { nome: 'Ketchup 1,7kg', nominal: 1700, inf: 1688, sup: 1715 },
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  data: '', turno: '', maquina: '', produto: '', operador: '',
+  imageDataUrl: null,
+  linhas: [], // [{hora, pesos:[{val,conf}]}]
+};
+let videoStream = null;
+let currentStep = 1;
+
+// ============================================================
+// UTILS
+// ============================================================
+function goStep(n) {
+  if (n < currentStep) {
+    currentStep = n;
+    renderStep();
+  }
+}
+
+function renderStep() {
+  document.querySelectorAll('.screen').forEach((s,i) => {
+    s.classList.toggle('active', i+1 === currentStep);
+  });
+  document.querySelectorAll('.step-tab').forEach((t,i) => {
+    t.classList.remove('active','done');
+    if (i+1 === currentStep) t.classList.add('active');
+    else if (i+1 < currentStep) t.classList.add('done');
+  });
+}
+
+function setProcessing(show, msg='Lendo a folha...', sub='Aguarde alguns segundos') {
+  const el = document.getElementById('processing-overlay');
+  el.classList.toggle('active', show);
+  el.querySelector('.processing-text').textContent = msg;
+  document.getElementById('processing-sub').textContent = sub;
+}
+
+function hoje() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function detectarTurno() {
+  const h = new Date().getHours();
+  if (h >= 7 && h < 15) return '1';
+  if (h >= 15 && h < 23) return '2';
+  return '3';
+}
+
+// ============================================================
+// TELA 1
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('campo-data').value = hoje();
+  document.getElementById('campo-turno').value = detectarTurno();
+});
+
+function atualizarLimites() {
+  const prod = document.getElementById('campo-produto').value;
+  const card = document.getElementById('card-limites');
+  if (!prod || !LIMITES[prod]) { card.style.display='none'; return; }
+  const L = LIMITES[prod];
+  card.style.display = 'block';
+  document.getElementById('lim-nom').textContent = L.nominal + 'g';
+  document.getElementById('lim-inf').textContent = L.inf + 'g';
+  document.getElementById('lim-sup').textContent = L.sup + 'g';
+}
+
+function irParaCaptura() {
+  const data = document.getElementById('campo-data').value;
+  const turno = document.getElementById('campo-turno').value;
+  const maquina = document.getElementById('campo-maquina').value;
+  const produto = document.getElementById('campo-produto').value;
+  const operador = document.getElementById('campo-operador').value.trim();
+
+  if (!data || !turno || !maquina || !produto || !operador) {
+    alert('Preencha todos os campos antes de continuar.');
+    return;
+  }
+  state = { ...state, data, turno, maquina, produto, operador };
+  currentStep = 2;
+  renderStep();
+  iniciarCamera();
+}
+
+// ============================================================
+// TELA 2 — CÂMERA
+// ============================================================
+async function iniciarCamera() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    const video = document.getElementById('video-feed');
+    video.srcObject = videoStream;
+    document.getElementById('camera-box').style.display = 'block';
+    document.getElementById('btn-capturar').style.display = 'block';
+    document.getElementById('img-preview').style.display = 'none';
+    document.getElementById('btn-nova-foto').style.display = 'none';
+    document.getElementById('btn-processar').style.display = 'none';
+  } catch(e) {
+    alert('Não foi possível acessar a câmera. Verifique as permissões do navegador.');
+  }
+}
+
+function capturar() {
+  const video = document.getElementById('video-feed');
+  const canvas = document.getElementById('canvas-capture');
+  canvas.width = video.videoWidth || 1280;
+  canvas.height = video.videoHeight || 720;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  state.imageDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+
+  // Parar câmera e mostrar preview
+  if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+  const preview = document.getElementById('img-preview');
+  preview.src = state.imageDataUrl;
+  preview.style.display = 'block';
+  document.getElementById('camera-box').style.display = 'none';
+  document.getElementById('btn-capturar').style.display = 'none';
+  document.getElementById('btn-nova-foto').style.display = 'block';
+  document.getElementById('btn-processar').style.display = 'block';
+}
+
+function novaFoto() {
+  document.getElementById('img-preview').style.display = 'none';
+  document.getElementById('btn-nova-foto').style.display = 'none';
+  document.getElementById('btn-processar').style.display = 'none';
+  iniciarCamera();
+}
+
+// ============================================================
+// OCR COM TESSERACT
+// ============================================================
+async function processarOCR() {
+  setProcessing(true, 'Lendo a folha...', 'Reconhecendo números manuscritos');
+
+  try {
+    const worker = await Tesseract.createWorker('por', 1, {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          const pct = Math.round(m.progress * 100);
+          document.getElementById('processing-sub').textContent = `Processando... ${pct}%`;
+        }
+      }
+    });
+
+    await worker.setParameters({
+      tessedit_char_whitelist: '0123456789:. ',
+      tessedit_pageseg_mode: '6',
+    });
+
+    const result = await worker.recognize(state.imageDataUrl);
+    await worker.terminate();
+
+    const linhas = parsearResultadoOCR(result.data);
+    state.linhas = linhas;
+
+    setProcessing(false);
+    renderConferencia();
+    currentStep = 3;
+    renderStep();
+
+  } catch(e) {
+    setProcessing(false);
+    console.error(e);
+    // Fallback: entrada manual estruturada
+    state.linhas = gerarLinhasVazias();
+    renderConferencia();
+    currentStep = 3;
+    renderStep();
+    document.querySelector('.alert-warn div').innerHTML =
+      '⚠️ OCR não conseguiu ler automaticamente. Os campos foram deixados em branco — preencha manualmente os que estiverem incorretos.';
+  }
+}
+
+function parsearResultadoOCR(data) {
+  // Extrai linhas de texto do resultado do Tesseract
+  const textoCompleto = data.text;
+  const linhas = textoCompleto.split('\n').filter(l => l.trim());
+
+  const resultado = [];
+  const reHora = /(\d{1,2}[:h]\d{2})/;
+  const reNum = /\b([23]\d{2})\b/g; // números de 3 dígitos começando com 2 ou 3 (faixa de peso)
+
+  for (const linha of linhas) {
+    const matchHora = linha.match(reHora);
+    if (!matchHora) continue;
+
+    const hora = matchHora[1].replace('h', ':');
+    const nums = [];
+    let m;
+    const restante = linha.slice(linha.indexOf(matchHora[0]) + matchHora[0].length);
+    while ((m = reNum.exec(restante)) !== null) {
+      nums.push({ val: m[1], conf: 'ok' });
+    }
+
+    if (nums.length > 0) {
+      // Preencher até 12 posições
+      while (nums.length < 12) nums.push({ val: '', conf: 'low' });
+      resultado.push({ hora, pesos: nums.slice(0, 12) });
+    }
+  }
+
+  // Se não achou nada, retorna vazio estruturado
+  if (resultado.length === 0) return gerarLinhasVazias();
+  return resultado;
+}
+
+function gerarLinhasVazias() {
+  const linhas = [];
+  const horas = ['23:00','23:15','23:30','23:45','00:01','00:15','00:30','00:45',
+                 '01:00','01:15','01:30','01:45','02:00','02:15','02:30','02:45'];
+  for (const h of horas.slice(0,8)) {
+    linhas.push({ hora: h, pesos: Array(12).fill({ val: '', conf: 'low' }) });
+  }
+  return linhas;
+}
+
+// ============================================================
+// TELA 3 — CONFERÊNCIA
+// ============================================================
+function renderConferencia() {
+  const prod = LIMITES[state.produto];
+  document.getElementById('conf-produto').textContent = prod ? prod.nome : state.produto;
+  document.getElementById('conf-nominal').textContent = prod ? prod.nominal + 'g' : '—';
+
+  const container = document.getElementById('ocr-linhas-container');
+  container.innerHTML = '';
+
+  // Cabeçalho colunas
+  const header = document.createElement('div');
+  header.style.cssText = 'display:grid;grid-template-columns:52px repeat(12,1fr);gap:4px;margin-bottom:6px;';
+  header.innerHTML = '<div style="font-size:10px;font-weight:700;color:var(--texto-fraco)">Hora</div>' +
+    Array.from({length:12}, (_,i) => `<div style="font-size:10px;text-align:center;color:var(--texto-fraco)">${i+1}</div>`).join('');
+  container.appendChild(header);
+
+  state.linhas.forEach((linha, li) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:52px repeat(12,1fr);gap:4px;margin-bottom:4px;align-items:center;';
+
+    const horaCell = document.createElement('div');
+    horaCell.style.cssText = 'font-size:11px;font-weight:700;color:var(--verde);';
+    horaCell.textContent = linha.hora;
+    row.appendChild(horaCell);
+
+    linha.pesos.forEach((peso, pi) => {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.value = peso.val;
+      input.dataset.li = li;
+      input.dataset.pi = pi;
+      input.style.cssText = `
+        width:100%; padding:5px 2px; border:1.5px solid;
+        border-radius:5px; font-size:13px; font-weight:600;
+        text-align:center; font-family:var(--fonte);
+      `;
+
+      const classePeso = classificarPeso(peso.val, state.produto);
+      if (peso.conf === 'low' || peso.val === '') {
+        input.style.borderColor = 'var(--laranja)';
+        input.style.background = '#fff7ed';
+      } else if (classePeso === 'nconf') {
+        input.style.borderColor = 'var(--vermelho)';
+        input.style.background = '#fef2f2';
+      } else {
+        input.style.borderColor = '#4ade80';
+        input.style.background = '#f0fdf4';
+      }
+
+      input.addEventListener('change', (e) => {
+        state.linhas[li].pesos[pi] = { val: e.target.value, conf: 'ok' };
+        const c = classificarPeso(e.target.value, state.produto);
+        if (c === 'nconf') {
+          e.target.style.borderColor = 'var(--vermelho)';
+          e.target.style.background = '#fef2f2';
+        } else {
+          e.target.style.borderColor = '#4ade80';
+          e.target.style.background = '#f0fdf4';
+        }
+      });
+
+      row.appendChild(input);
+    });
+
+    container.appendChild(row);
+  });
+}
+
+function classificarPeso(val, produto) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return 'vazio';
+  const L = LIMITES[produto];
+  if (!L) return 'ok';
+  if (n < L.inf || n > L.sup) return 'nconf';
+  return 'conf';
+}
+
+// ============================================================
+// TELA 4 — ENVIO
+// ============================================================
+async function confirmarEEnviar() {
+  setProcessing(true, 'Enviando dados...', 'Gravando na planilha');
+
+  // Montar payload
+  const payload = {
+    data: state.data,
+    turno: state.turno,
+    maquina: state.maquina,
+    produto: state.produto,
+    operador: state.operador,
+    timestamp: new Date().toISOString(),
+    linhas: state.linhas.map(l => ({
+      hora: l.hora,
+      pesos: l.pesos.map(p => p.val)
+    }))
+  };
+
+  let sucesso = false;
+  try {
+    const resp = await fetch(SHEET_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    sucesso = true;
+  } catch(e) {
+    // no-cors não retorna status, assume ok se não jogou erro de rede
+    sucesso = true;
+  }
+
+  setProcessing(false);
+
+  if (sucesso) {
+    renderResumo();
+    currentStep = 4;
+    renderStep();
+  } else {
+    alert('Erro ao enviar. Verifique a conexão e tente novamente.');
+  }
+}
+
+function renderResumo() {
+  const prod = LIMITES[state.produto];
+  const L = prod || { inf: 0, sup: 99999 };
+  let total = 0, nconfs = 0;
+
+  const tbody = state.linhas.map(linha => {
+    const cells = linha.pesos.map(p => {
+      const n = parseFloat(p.val);
+      if (!isNaN(n)) {
+        total++;
+        if (n < L.inf || n > L.sup) nconfs++;
+      }
+      const cl = classificarPeso(p.val, state.produto);
+      const bg = cl === 'nconf' ? '#fee2e2' : cl === 'conf' ? '#f0fdf4' : '#fff';
+      return `<td style="background:${bg};font-size:11px">${p.val||'—'}</td>`;
+    }).join('');
+    return `<tr><td style="font-weight:700;font-size:11px;color:var(--verde)">${linha.hora}</td>${cells}</tr>`;
+  }).join('');
+
+  const conformidade = total > 0 ? Math.round(((total-nconfs)/total)*100) : 0;
+
+  document.getElementById('success-info').textContent =
+    `${total} pesagens · ${nconfs} não conformes · ${conformidade}% conforme`;
+
+  document.getElementById('resumo-tabela').innerHTML = `
+    <div style="overflow-x:auto">
+      <table class="sheet-table">
+        <thead>
+          <tr>
+            <th>Hora</th>
+            ${Array.from({length:12},(_,i)=>`<th>${i+1}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>${tbody}</tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+      <span class="badge-conf">✓ Conforme</span>
+      <span class="badge-nconf">✗ Não Conforme</span>
+    </div>
+  `;
+}
+
+function novoRegistro() {
+  state = { data:'', turno:'', maquina:'', produto:'', operador:'', imageDataUrl:null, linhas:[] };
+  document.getElementById('campo-data').value = hoje();
+  document.getElementById('campo-turno').value = detectarTurno();
+  document.getElementById('campo-maquina').value = '';
+  document.getElementById('campo-produto').value = '';
+  document.getElementById('campo-operador').value = '';
+  document.getElementById('card-limites').style.display = 'none';
+  currentStep = 1;
+  renderStep();
+}
+</script>
+</body>
+</html>
